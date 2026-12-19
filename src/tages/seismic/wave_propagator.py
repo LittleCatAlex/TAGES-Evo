@@ -97,7 +97,7 @@ def compute_haskell_transfer_function(
             continue
 
         # 系統整體轉移矩陣 (2x2 Identity)
-        # 矩陣定義：[u, tau]^T_top = A_m * [u, tau]^T_bottom
+        # 矩陣定義：[u, tau]^T_bottom = A_m * [u, tau]^T_top (由地表向下累乘至基盤頂部)
         # A_m = [[cos(k*h), 1/(mu*k)*sin(k*h)], [-mu*k*sin(k*h), cos(k*h)]]
         A_total = np.eye(2, dtype=complex)
 
@@ -124,11 +124,11 @@ def compute_haskell_transfer_function(
             # 由地表向下累乘至基盤頂部
             A_total = Am @ A_total
 
-        # 邊界條件：
+        # 邊界條件 (採用 e^{+i omega t} 簡諧慣例，與 Vs* = Vs(1 + i/(2Q)) 一致)：
         # 地表自由表面 tau_surface = 0, 位移 u_surface
-        # 基盤半空間：tau_base = -i * omega * Zb * (u_outcrop - u_base)
-        # 解得：u_surface / u_outcrop = 1 / (A_11 + i * A_21 / (omega * Zb))
-        denom = A_total[0, 0] + (1j * A_total[1, 0]) / (omega * zb)
+        # 基盤半空間：tau_base = +i * omega * Zb * (u_outcrop - u_base)
+        # 解得：u_surface / u_outcrop = 1 / (A_11 - i * A_21 / (omega * Zb))
+        denom = A_total[0, 0] - (1j * A_total[1, 0]) / (omega * zb)
         amp = float(np.abs(1.0 / denom)) if np.abs(denom) > 1e-12 else 1.0
         h_f[idx] = amp
 

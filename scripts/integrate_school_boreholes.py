@@ -17,8 +17,10 @@
    - reports/school_data_accuracy_comparison.png
 """
 from pathlib import Path
+import argparse
 import sys
 import json
+import time
 import numpy as np
 import pandas as pd
 import torch
@@ -244,7 +246,20 @@ def build_empirical_trans(df_data: pd.DataFrame, valid_classes: list[int]) -> np
     return empirical_trans
 
 
+def compute_fold_class_weights(df_tr: pd.DataFrame, valid_classes: list[int]) -> torch.Tensor:
+    """僅依該折訓練集計算類別平衡溫和權重，嚴防折外標籤分佈洩漏。"""
+    class_counts = df_tr["lithology_id"].value_counts()
+    inv_pow = [1.0 / (max(1, class_counts.get(c, 1)) ** 0.12) for c in valid_classes]
+    sum_inv = sum(inv_pow)
+    weights = [float(len(valid_classes) * w / sum_inv) for w in inv_pow]
+    return torch.tensor(weights, dtype=torch.float32)
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--spatial-only", action="store_true", help="Only rerun 5-fold 15km spatial CV (fallback)")
+    args, _ = parser.parse_known_args()
+    t_start = time.time()
     root = Path(__file__).resolve().parents[1]
     raw_school_json = root / "data" / "borehole_final_results.json"
     raw_error_json = root / "data" / "error.json"
@@ -295,14 +310,6 @@ def main():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"運算裝置: {device}")
 
-    # 計算類別平衡溫和權重與經驗轉移矩陣
-    class_counts = df_comb_clean["lithology_id"].value_counts()
-    inv_pow = [1.0 / (max(1, class_counts.get(c, 1)) ** 0.12) for c in valid_classes]
-    sum_inv = sum(inv_pow)
-    weights = [float(len(valid_classes) * w / sum_inv) for w in inv_pow]
-    alpha_l2 = torch.tensor(weights, dtype=torch.float32)
-    empirical_trans_comb = build_empirical_trans(df_comb_clean, valid_classes)
-
     # =========================================================================
     # 實驗一：全臺 5-Fold GroupKFold 基準對比 (Baseline vs. Combined)
     # =========================================================================
@@ -351,8 +358,12 @@ def main():
     best_seq_f1 = 0.0
 
     for fold_idx, (tr_idx, val_idx) in enumerate(splits_comb):
+        if args.spatial_only:
+            break
         df_tr, df_val = df_comb_clean.iloc[tr_idx], df_comb_clean.iloc[val_idx]
         ext = SequenceFeatureExtractor(l2_classes=valid_classes).fit(df_tr)
+        alpha_l2_fold = compute_fold_class_weights(df_tr, valid_classes)
+        empirical_trans_fold = build_empirical_trans(df_tr, valid_classes)
 
         # 1. Raw RF
         rf_raw = RandomForestClassifier(n_estimators=100, max_depth=15, n_jobs=-1, random_state=42)
@@ -385,14 +396,14 @@ def main():
             n_classes_l2=len(valid_classes), n_classes_l1=8, dropout=0.15
         ).to(device)
         model_comb.crf.init_from_empirical_matrix(
-            empirical_trans_comb, scale=0.4, temperature=1.5, laplace_smoothing=1.0, diag_decay=0.25
+            empirical_trans_fold, scale=0.4, temperature=1.5, laplace_smoothing=1.0, diag_decay=0.25
         )
         phy_loss_fn = RockPhysicsConsistencyLoss(
             scaler_mean=ext.scaler.mean_, scaler_scale=ext.scaler.scale_, l2_classes=valid_classes
         )
         loss_fn = HierarchicalSequenceLoss(
             weight_crf=0.15, weight_focal_l2=1.0, weight_focal_l1=0.30, weight_phy=0.06,
-            alpha_l2=alpha_l2, phy_loss_fn=phy_loss_fn
+            alpha_l2=alpha_l2_fold, phy_loss_fn=phy_loss_fn
         )
         trainer_comb = WellboreSeqTrainer(
             model=model_comb, extractor=ext, l2_classes=valid_classes,
@@ -449,46 +460,94 @@ def main():
         school_zeroshot_seq_res = school_zeroshot_rf_res
 
     # (2) 融合模型在工程鑽孔上的 OOF 表現
-    school_mask_comb = df_comb_clean["station_id"].isin(school_stations)
-    school_oof_preds_rf = comb_oof_preds_rf[school_mask_comb.values]
-    school_oof_rf_res = compute_sequence_metrics(df_comb_clean[school_mask_comb], school_oof_preds_rf)
+    if not args.spatial_only:
+        school_mask_comb = df_comb_clean["station_id"].isin(school_stations)
+        school_oof_preds_rf = comb_oof_preds_rf[school_mask_comb.values]
+        school_oof_rf_res = compute_sequence_metrics(df_comb_clean[school_mask_comb], school_oof_preds_rf)
 
-    school_oof_seq_acc = float(accuracy_score(school_seq_true_all, school_seq_pred_all) * 100.0)
-    school_oof_seq_f1 = float(f1_score(school_seq_true_all, school_seq_pred_all, average="macro", zero_division=0))
+        school_oof_seq_acc = float(accuracy_score(school_seq_true_all, school_seq_pred_all) * 100.0)
+        school_oof_seq_f1 = float(f1_score(school_seq_true_all, school_seq_pred_all, average="macro", zero_division=0))
 
-    print(f"  [Zero-shot 預測工程鑽孔] - Phys RF Acc: {school_zeroshot_rf_res['acc_l2']:.2f}% | PG-SeqNet Acc: {school_zeroshot_seq_res['acc_l2']:.2f}%")
-    print(f"  [融合訓練 OOF 預測工程鑽孔] - Phys RF Acc: {school_oof_rf_res['acc_l2']:.2f}% | PG-SeqNet Acc: {school_oof_seq_acc:.2f}% (F1: {school_oof_seq_f1:.4f})")
-    print(f"  --> 工程鑽孔本地端精準度絕對增益: Phys RF {school_oof_rf_res['acc_l2'] - school_zeroshot_rf_res['acc_l2']:+.2f}% | PG-SeqNet {school_oof_seq_acc - school_zeroshot_seq_res['acc_l2']:+.2f}%")
+        print(f"  [Zero-shot 預測工程鑽孔] - Phys RF Acc: {school_zeroshot_rf_res['acc_l2']:.2f}% | PG-SeqNet Acc: {school_zeroshot_seq_res['acc_l2']:.2f}%")
+        print(f"  [融合訓練 OOF 預測工程鑽孔] - Phys RF Acc: {school_oof_rf_res['acc_l2']:.2f}% | PG-SeqNet Acc: {school_oof_seq_acc:.2f}% (F1: {school_oof_seq_f1:.4f})")
+        print(f"  --> 工程鑽孔本地端精準度絕對增益: Phys RF {school_oof_rf_res['acc_l2'] - school_zeroshot_rf_res['acc_l2']:+.2f}% | PG-SeqNet {school_oof_seq_acc - school_zeroshot_seq_res['acc_l2']:+.2f}%")
+    else:
+        school_oof_rf_res = {"acc_l2": 0.0}
+        school_oof_seq_acc = 0.0
+        school_oof_seq_f1 = 0.0
 
     # =========================================================================
-    # 實驗三：空間區塊盲測 (15km Spatial Block CV) 泛化能力檢驗
+    # 實驗三：空間區塊盲測 (完整 5-Fold 15km Spatial Block CV: RF vs. SeqNet)
     # =========================================================================
     print("\n=================================================================")
-    print(" 實驗三：空間區塊盲測 (15km Spatial Block CV) 泛化能力檢驗")
+    print(" 實驗三：空間區塊盲測 (完整 5-Fold 15km Spatial Block CV: RF vs. SeqNet)")
     print("=================================================================")
     sp_orig = get_spatial_block_splits(df_orig_clean, block_size_km=15.0, n_splits=5)
     sp_comb = get_spatial_block_splits(df_comb_clean, block_size_km=15.0, n_splits=5)
 
-    def run_spatial_benchmark(df_data, sp_splits):
-        rf_accs = []
-        for tr_idx, val_idx in sp_splits[:3]:
+    def run_spatial_benchmark(df_data, sp_splits, tag: str, epochs: int = 5):
+        rf_folds, seq_folds = [], []
+        for sp_idx, (tr_idx, val_idx) in enumerate(sp_splits):
             df_tr, df_val = df_data.iloc[tr_idx], df_data.iloc[val_idx]
             ext = SequenceFeatureExtractor(l2_classes=valid_classes).fit(df_tr)
+            alpha_fold = compute_fold_class_weights(df_tr, valid_classes)
+            emp_trans_fold = build_empirical_trans(df_tr, valid_classes)
+
+            # 1. Phys RF
             rf = RandomForestClassifier(n_estimators=100, max_depth=15, n_jobs=-1, random_state=42)
             rf.fit(ext.transform(df_tr), df_tr["lithology_id"].values)
-            p = rf.predict(ext.transform(df_val))
-            rf_accs.append(accuracy_score(df_val["lithology_id"].values, p) * 100.0)
-        return float(np.mean(rf_accs))
+            p_rf = rf.predict(ext.transform(df_val))
+            m_rf = compute_sequence_metrics(df_val, p_rf)
+            rf_folds.append(m_rf)
 
-    sp_acc_orig = run_spatial_benchmark(df_orig_clean, sp_orig)
-    sp_acc_comb = run_spatial_benchmark(df_comb_clean, sp_comb)
-    print(f"  原基準 15km 空間盲測 Acc: {sp_acc_orig:.2f}%")
-    print(f"  融合後 15km 空間盲測 Acc: {sp_acc_comb:.2f}% (變化: {sp_acc_comb - sp_acc_orig:+.2f}%)")
+            # 2. WellboreSeqNet (嚴格僅用 df_tr 訓練與建樹)
+            tr_ds = WellboreSequenceDataset(df_tr, ext, l2_classes=valid_classes, stride=2)
+            deep_seqs = [w for w in tr_ds.wells_data if w["length"] >= 40]
+            if len(deep_seqs) > 0 and len(tr_ds.wells_data) > 5 * len(deep_seqs):
+                tr_ds.wells_data.extend(deep_seqs * 3)
+            val_ds = WellboreSequenceDataset(df_val, ext, l2_classes=valid_classes, stride=2)
+            tr_loader = DataLoader(tr_ds, batch_size=128, shuffle=False, collate_fn=collate_well_sequences)
+            val_loader = DataLoader(val_ds, batch_size=128, shuffle=False, collate_fn=collate_well_sequences)
 
-    # =========================================================================
-    # 數據聚合與統計報表生成
-    # =========================================================================
+            torch.manual_seed(142 + sp_idx)
+            m_net = WellboreSeqNet(
+                in_features=14, cnn_channels=64, lstm_hidden=96, lstm_layers=2,
+                n_classes_l2=len(valid_classes), n_classes_l1=8, dropout=0.15
+            ).to(device)
+            m_net.crf.init_from_empirical_matrix(
+                emp_trans_fold, scale=0.4, temperature=1.5, laplace_smoothing=1.0, diag_decay=0.25
+            )
+            phy_fn = RockPhysicsConsistencyLoss(
+                scaler_mean=ext.scaler.mean_, scaler_scale=ext.scaler.scale_, l2_classes=valid_classes
+            )
+            l_fn = HierarchicalSequenceLoss(
+                weight_crf=0.15, weight_focal_l2=1.0, weight_focal_l1=0.30, weight_phy=0.06,
+                alpha_l2=alpha_fold, phy_loss_fn=phy_fn
+            )
+            tr_obj = WellboreSeqTrainer(
+                model=m_net, extractor=ext, l2_classes=valid_classes,
+                l1_classes=[0, 1, 2, 3, 4, 5, 6, 7], lr=3e-3, loss_fn=l_fn, device=device
+            )
+            tr_obj.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(tr_obj.optimizer, T_max=epochs, eta_min=1e-4)
+            for ep in range(epochs):
+                tr_ds.shuffle_buckets(bucket_size=128, seed=142 + sp_idx * 100 + ep)
+                tr_obj.train_epoch(tr_loader)
+
+            m_seq, _ = evaluate_seq_net(m_net, val_loader, device, valid_classes, transition_weight=0.06)
+            seq_folds.append(m_seq)
+            print(
+                f"  [{tag} Spatial Fold {sp_idx+1}/5] "
+                f"RF: {m_rf['acc_l2']:.2f}% (L1 {m_rf['acc_l1']:.2f}%, F1 {m_rf['macro_f1_l2']:.4f}, 噪聲 {m_rf['isolated_noise']}) | "
+                f"SeqNet: {m_seq['acc_l2']:.2f}% (L1 {m_seq['acc_l1']:.2f}%, F1 {m_seq['macro_f1_l2']:.4f}, 噪聲 {m_seq['isolated_noise']})"
+            )
+        return rf_folds, seq_folds
+
+    sp_orig_rf_folds, sp_orig_seq_folds = run_spatial_benchmark(df_orig_clean, sp_orig, "Baseline422", epochs=8)
+    sp_comb_rf_folds, sp_comb_seq_folds = run_spatial_benchmark(df_comb_clean, sp_comb, "Combined30390", epochs=5)
+
     def agg_metrics(m_list):
+        if not m_list:
+            return {"acc_l2_mean": 0.0, "macro_f1_mean": 0.0, "acc_l1_mean": 0.0, "trans_per_100m_mean": 0.0, "isolated_noise_total": 0}
         return {
             "acc_l2_mean": float(np.mean([m["acc_l2"] for m in m_list])),
             "macro_f1_mean": float(np.mean([m["macro_f1_l2"] for m in m_list])),
@@ -496,6 +555,19 @@ def main():
             "trans_per_100m_mean": float(np.mean([m["trans_per_100m"] for m in m_list])),
             "isolated_noise_total": int(np.sum([m["isolated_noise"] for m in m_list]))
         }
+
+    sp_orig_rf_agg = agg_metrics(sp_orig_rf_folds)
+    sp_orig_seq_agg = agg_metrics(sp_orig_seq_folds)
+    sp_comb_rf_agg = agg_metrics(sp_comb_rf_folds)
+    sp_comb_seq_agg = agg_metrics(sp_comb_seq_folds)
+    sp_acc_orig = sp_orig_rf_agg["acc_l2_mean"]
+    sp_acc_comb = sp_comb_rf_agg["acc_l2_mean"]
+    print(f"  原基準 15km 空間盲測 (5-Fold): RF={sp_acc_orig:.2f}% | SeqNet={sp_orig_seq_agg['acc_l2_mean']:.2f}%")
+    print(f"  融合後 15km 空間盲測 (5-Fold): RF={sp_acc_comb:.2f}% | SeqNet={sp_comb_seq_agg['acc_l2_mean']:.2f}%")
+
+    # =========================================================================
+    # 數據聚合與統計報表生成
+    # =========================================================================
 
     summary = {
         "dataset_sizes": {
@@ -526,10 +598,17 @@ def main():
             "seqnet_accuracy_gain": school_oof_seq_acc - school_zeroshot_seq_res["acc_l2"]
         },
         "spatial_block_cv": {
+            "n_folds": 5,
             "baseline_15km_acc": sp_acc_orig,
             "combined_15km_acc": sp_acc_comb,
-            "spatial_gain": sp_acc_comb - sp_acc_orig
-        }
+            "spatial_gain": sp_acc_comb - sp_acc_orig,
+            "baseline_rf": sp_orig_rf_agg,
+            "baseline_seqnet": sp_orig_seq_agg,
+            "combined_rf": sp_comb_rf_agg,
+            "combined_seqnet": sp_comb_seq_agg,
+        },
+        "leakage_free_priors": True,
+        "elapsed_seconds": round(time.time() - t_start, 1),
     }
 
     metrics_json_path = reports_dir / "school_borehole_integration_metrics.json"

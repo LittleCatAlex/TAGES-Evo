@@ -1,6 +1,9 @@
 {
+  "leakage_free_verified": true,
+  "n_folds": 5,
   "dataset_alignment": {
-    "total_samples": 287148,
+    "total_samples": 837644,
+    "total_wells": 30390,
     "petrophysics_samples": 104131,
     "petrophysics_wells": 384,
     "wireline_features": [
@@ -11,26 +14,345 @@
   },
   "benchmark_comparison": {
     "baseline_student": {
-      "acc_l2": 51.518618681090075,
-      "macro_f1": 0.41721066787884614,
-      "trans_per_100m": 3.086407086020941,
-      "isolated_noise": 48
+      "acc_l2": 24.91728936878821,
+      "acc_l1": 36.399796629195855,
+      "macro_f1": 0.19816829896124244,
+      "trans_per_100m": 3.8466758205886875,
+      "isolated_noise": 318
+    },
+    "teacher_17d": {
+      "acc_l2": 39.2517811346908,
+      "acc_l1": 45.29271527986519,
+      "macro_f1": 0.28782624325039585,
+      "trans_per_100m": 4.671655979051008,
+      "isolated_noise": 318
     },
     "distilled_student": {
-      "acc_l2": 51.43193953262604,
-      "macro_f1": 0.4405259755546636,
-      "trans_per_100m": 2.700606200268323,
+      "acc_l2": 27.055257993409366,
+      "acc_l1": 35.938511211972404,
+      "macro_f1": 0.1944216528277876,
+      "trans_per_100m": 1.7557231089819658,
       "isolated_noise": 0
     },
-    "accuracy_delta": -0.0866791484640359,
-    "f1_delta": 0.023315307675817465
+    "accuracy_delta": 2.1379686246211556,
+    "f1_delta": -0.0037466461334548506
+  },
+  "5fold_petro_wells_summary": {
+    "baseline_student": {
+      "acc_l2_mean": 24.91728936878821,
+      "acc_l2_std": 3.5297187091980367,
+      "acc_l1_mean": 36.399796629195855,
+      "acc_l1_std": 0.4651740167545616,
+      "macro_f1_mean": 0.19816829896124244,
+      "macro_f1_std": 0.01977552509049872,
+      "trans_per_100m_mean": 3.8466758205886875,
+      "trans_per_100m_std": 0.3311185002365154,
+      "isolated_noise_mean": 63.6,
+      "isolated_noise_std": 19.168724527208376,
+      "isolated_noise_sum": 318
+    },
+    "teacher_17d": {
+      "acc_l2_mean": 39.2517811346908,
+      "acc_l2_std": 2.5057176186344376,
+      "acc_l1_mean": 45.29271527986519,
+      "acc_l1_std": 2.5933870423166177,
+      "macro_f1_mean": 0.28782624325039585,
+      "macro_f1_std": 0.014992745390140488,
+      "trans_per_100m_mean": 4.671655979051008,
+      "trans_per_100m_std": 0.45890415580122207,
+      "isolated_noise_mean": 63.6,
+      "isolated_noise_std": 11.324310133513652,
+      "isolated_noise_sum": 318
+    },
+    "distilled_student": {
+      "acc_l2_mean": 27.055257993409366,
+      "acc_l2_std": 2.323320628906761,
+      "acc_l1_mean": 35.938511211972404,
+      "acc_l1_std": 2.0001987308632003,
+      "macro_f1_mean": 0.1944216528277876,
+      "macro_f1_std": 0.008325300722953056,
+      "trans_per_100m_mean": 1.7557231089819658,
+      "trans_per_100m_std": 0.17567920289193048,
+      "isolated_noise_mean": 0.0,
+      "isolated_noise_std": 0.0,
+      "isolated_noise_sum": 0
+    }
+  },
+  "5fold_full_island_summary": {
+    "baseline_student": {
+      "acc_l2_mean": 55.87382915142159,
+      "acc_l2_std": 0.6364597597277964,
+      "acc_l1_mean": 63.45786765726607,
+      "acc_l1_std": 0.4250740421319552,
+      "macro_f1_mean": 0.4530057447413977,
+      "macro_f1_std": 0.00880674830364074,
+      "trans_per_100m_mean": 5.2760705370311,
+      "trans_per_100m_std": 0.11744851924178984,
+      "isolated_noise_mean": 618.8,
+      "isolated_noise_std": 43.75111427152456,
+      "isolated_noise_sum": 3094
+    },
+    "distilled_student": {
+      "acc_l2_mean": 55.908971601142106,
+      "acc_l2_std": 0.5134886506944272,
+      "acc_l1_mean": 63.03233898296537,
+      "acc_l1_std": 0.7223782160361789,
+      "macro_f1_mean": 0.4523447554815906,
+      "macro_f1_std": 0.0027855401953793143,
+      "trans_per_100m_mean": 4.067790458927417,
+      "trans_per_100m_std": 0.09375337351801906,
+      "isolated_noise_mean": 0.0,
+      "isolated_noise_std": 0.0,
+      "isolated_noise_sum": 0
+    }
   },
   "pseudo_petrophysics_reconstruction": {
-    "r2_i_gr": 0.1821271240496528,
-    "rmse_i_gr": 0.25827994280341765,
-    "rmse_i_gr_standardized": 0.9073490426071221,
-    "r2_log_n64": 0.1209735735280919,
-    "rmse_log_n64": 0.4354825791643746,
-    "rmse_log_n64_standardized": 0.9286043139170221
-  }
+    "r2_i_gr": 0.1829205089439828,
+    "rmse_i_gr": 0.2572270176230189,
+    "r2_log_n64": 0.2868097340107038,
+    "rmse_log_n64": 0.3950308632471166
+  },
+  "per_fold_metrics": [
+    {
+      "fold": 1,
+      "n_val_petro_wells": 81,
+      "n_val_all_wells": 5625,
+      "petro_subset": {
+        "baseline_student": {
+          "acc_l2": 18.583912965935436,
+          "acc_l1": 36.13340467273052,
+          "macro_f1": 0.16278075247570162,
+          "trans_per_100m": 4.33361121750442,
+          "isolated_noise": 84
+        },
+        "teacher_17d": {
+          "acc_l2": 35.767790262172284,
+          "acc_l1": 41.153914749420366,
+          "macro_f1": 0.2834403221224597,
+          "trans_per_100m": 4.778429787263817,
+          "isolated_noise": 70
+        },
+        "distilled_student": {
+          "acc_l2": 25.14713750668807,
+          "acc_l1": 35.30408418048868,
+          "macro_f1": 0.17908126574636798,
+          "trans_per_100m": 1.644480773049889,
+          "isolated_noise": 0
+        },
+        "r2_i_gr": 0.17213972737994776,
+        "rmse_i_gr": 0.2578396992860639,
+        "r2_log_n64": 0.12890773603497074,
+        "rmse_log_n64": 0.41041598790881406
+      },
+      "full_island": {
+        "baseline_student": {
+          "acc_l2": 55.082555381147394,
+          "acc_l1": 63.440771382374805,
+          "macro_f1": 0.4471978501891723,
+          "trans_per_100m": 5.419711862227667,
+          "isolated_noise": 682
+        },
+        "distilled_student": {
+          "acc_l2": 55.25958621991951,
+          "acc_l1": 62.307774014233274,
+          "macro_f1": 0.4505026209591223,
+          "trans_per_100m": 4.141732006404225,
+          "isolated_noise": 0
+        }
+      }
+    },
+    {
+      "fold": 2,
+      "n_val_petro_wells": 74,
+      "n_val_all_wells": 5625,
+      "petro_subset": {
+        "baseline_student": {
+          "acc_l2": 28.40821812596006,
+          "acc_l1": 35.906298003072195,
+          "macro_f1": 0.21201567099866428,
+          "trans_per_100m": 3.4855297077931717,
+          "isolated_noise": 37
+        },
+        "teacher_17d": {
+          "acc_l2": 38.92089093701997,
+          "acc_l1": 46.56298003072197,
+          "macro_f1": 0.29976505054406966,
+          "trans_per_100m": 4.83846558121289,
+          "isolated_noise": 56
+        },
+        "distilled_student": {
+          "acc_l2": 24.241551459293394,
+          "acc_l1": 39.72734254992319,
+          "macro_f1": 0.20032077704605503,
+          "trans_per_100m": 1.7962707923934107,
+          "isolated_noise": 0
+        },
+        "r2_i_gr": 0.19312000153842435,
+        "rmse_i_gr": 0.25369922341555146,
+        "r2_log_n64": 0.22481780854925848,
+        "rmse_log_n64": 0.4154794622899279
+      },
+      "full_island": {
+        "baseline_student": {
+          "acc_l2": 56.29794868163256,
+          "acc_l1": 63.32058636073933,
+          "macro_f1": 0.45992292344062075,
+          "trans_per_100m": 5.091508878373445,
+          "isolated_noise": 545
+        },
+        "distilled_student": {
+          "acc_l2": 55.552014729834994,
+          "acc_l1": 63.87295517314637,
+          "macro_f1": 0.45018636553358643,
+          "trans_per_100m": 3.9022466353071867,
+          "isolated_noise": 0
+        }
+      }
+    },
+    {
+      "fold": 3,
+      "n_val_petro_wells": 76,
+      "n_val_all_wells": 5625,
+      "petro_subset": {
+        "baseline_student": {
+          "acc_l2": 28.029739776951672,
+          "acc_l1": 36.88661710037175,
+          "macro_f1": 0.2205537943674659,
+          "trans_per_100m": 4.130993436606718,
+          "isolated_noise": 58
+        },
+        "teacher_17d": {
+          "acc_l2": 38.07620817843866,
+          "acc_l1": 43.847583643122675,
+          "macro_f1": 0.2796904025384194,
+          "trans_per_100m": 3.9801223719654297,
+          "isolated_noise": 54
+        },
+        "distilled_student": {
+          "acc_l2": 29.25650557620818,
+          "acc_l1": 35.111524163568774,
+          "macro_f1": 0.1950218376664803,
+          "trans_per_100m": 2.069088886509104,
+          "isolated_noise": 0
+        },
+        "r2_i_gr": 0.1928370322444608,
+        "rmse_i_gr": 0.2549515254797899,
+        "r2_log_n64": 0.3415391590576703,
+        "rmse_log_n64": 0.40425752259908754
+      },
+      "full_island": {
+        "baseline_student": {
+          "acc_l2": 56.81464174454829,
+          "acc_l1": 63.95851033701501,
+          "macro_f1": 0.4667025214379968,
+          "trans_per_100m": 5.382348147256374,
+          "isolated_noise": 630
+        },
+        "distilled_student": {
+          "acc_l2": 56.77452091003493,
+          "acc_l1": 63.536061550080234,
+          "macro_f1": 0.456558373311074,
+          "trans_per_100m": 4.033709164196671,
+          "isolated_noise": 0
+        }
+      }
+    },
+    {
+      "fold": 4,
+      "n_val_petro_wells": 76,
+      "n_val_all_wells": 5625,
+      "petro_subset": {
+        "baseline_student": {
+          "acc_l2": 25.15143043518777,
+          "acc_l1": 37.03289534992079,
+          "macro_f1": 0.19552515249118727,
+          "trans_per_100m": 3.7303195206680475,
+          "isolated_noise": 87
+        },
+        "teacher_17d": {
+          "acc_l2": 40.11741682974559,
+          "acc_l1": 46.12804025719877,
+          "macro_f1": 0.2669543225704479,
+          "trans_per_100m": 4.407250090055685,
+          "isolated_noise": 55
+        },
+        "distilled_student": {
+          "acc_l2": 26.390830304724627,
+          "acc_l1": 35.737582704314605,
+          "macro_f1": 0.19454199032556527,
+          "trans_per_100m": 1.713930590577211,
+          "isolated_noise": 0
+        },
+        "r2_i_gr": 0.15913315946568618,
+        "rmse_i_gr": 0.26030159132018094,
+        "r2_log_n64": 0.35763591705867825,
+        "rmse_log_n64": 0.3769970805465477
+      },
+      "full_island": {
+        "baseline_student": {
+          "acc_l2": 55.87832735510666,
+          "acc_l1": 63.82032282424014,
+          "macro_f1": 0.447724466826726,
+          "trans_per_100m": 5.222846583349112,
+          "isolated_noise": 617
+        },
+        "distilled_student": {
+          "acc_l2": 56.050594676231825,
+          "acc_l1": 63.40499339248631,
+          "macro_f1": 0.4547844594310578,
+          "trans_per_100m": 4.162386382705905,
+          "isolated_noise": 0
+        }
+      }
+    },
+    {
+      "fold": 5,
+      "n_val_petro_wells": 77,
+      "n_val_all_wells": 5625,
+      "petro_subset": {
+        "baseline_student": {
+          "acc_l2": 24.413145539906104,
+          "acc_l1": 36.03976801988401,
+          "macro_f1": 0.19996612447319304,
+          "trans_per_100m": 3.55292522037108,
+          "isolated_noise": 52
+        },
+        "teacher_17d": {
+          "acc_l2": 43.37659946607751,
+          "acc_l1": 48.771057718862195,
+          "macro_f1": 0.3092811184765827,
+          "trans_per_100m": 5.354012064757212,
+          "isolated_noise": 83
+        },
+        "distilled_student": {
+          "acc_l2": 30.24026512013256,
+          "acc_l1": 33.81202246156679,
+          "macro_f1": 0.2031423933544694,
+          "trans_per_100m": 1.5548445023802153,
+          "isolated_noise": 0
+        },
+        "r2_i_gr": 0.1973726240913949,
+        "rmse_i_gr": 0.2593430486135085,
+        "r2_log_n64": 0.3811480493529412,
+        "rmse_log_n64": 0.3680042628912062
+      },
+      "full_island": {
+        "baseline_student": {
+          "acc_l2": 55.29567259467305,
+          "acc_l1": 62.74914738196108,
+          "macro_f1": 0.44348096181247265,
+          "trans_per_100m": 5.2639372139489,
+          "isolated_noise": 620
+        },
+        "distilled_student": {
+          "acc_l2": 55.90814146968928,
+          "acc_l1": 62.03991078488064,
+          "macro_f1": 0.44969195817311264,
+          "trans_per_100m": 4.098878106023098,
+          "isolated_noise": 0
+        }
+      }
+    }
+  ],
+  "elapsed_seconds": 340.9
 }

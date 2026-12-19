@@ -1,159 +1,227 @@
-"""Automated consistency and integrity tests for the TAGES manuscript and verified datasets."""
-from pathlib import Path
+"""Strict automated consistency and integrity tests for the clean TISF poster bundle."""
+from __future__ import annotations
+
+import hashlib
 import json
 import re
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
 import pandas as pd
 
-
 ROOT = Path(__file__).resolve().parents[1]
-DOC_PATH = ROOT / "docs" / "國際科展作品說明書_最新進度版_EAEV.md"
+BUNDLE_ROOT = ROOT.parent / "tisf_clean_poster_bundle"
+CLEAN_DATA_DIR = BUNDLE_ROOT / "01_clean_data"
+CHARTS_DIR = BUNDLE_ROOT / "02_poster_charts_300dpi"
+MAPS_DIR = BUNDLE_ROOT / "03_basin_maps_300dpi"
+TABLES_DIR = BUNDLE_ROOT / "04_clean_tables_and_excel"
+META_DIR = BUNDLE_ROOT / "05_poster_summary_and_manifest"
+
 EGDT_CSV_PATH = ROOT / "data" / "raw" / "seismic" / "tsmip_egdt_site_truth.csv"
 SITE_TRUTH_CSV_PATH = ROOT / "data" / "raw" / "seismic" / "tsmip_site_truth.csv"
-TSMIP_SUMMARY_PATH = ROOT / "reports" / "tsmip_closed_loop_summary.csv"
-TSMIP_METRICS_PATH = ROOT / "reports" / "tsmip_closed_loop_metrics.json"
-SR_METRICS_PATH = ROOT / "reports" / "site_response_metrics.json"
-PHYS_AUDIT_PATH = ROOT / "reports" / "phys_loss_activation_audit.json"
-DEEP_METRICS_PATH = ROOT / "reports" / "seismic_site_effects_deep_metrics.json"
+POSTER_MD_PATH = META_DIR / "POSTER_DATA_SHEET.md"
+MANIFEST_PATH = META_DIR / "MANIFEST.json"
+EXCEL_PATH = TABLES_DIR / "TISF_Clean_Data_and_Tables.xlsx"
+
+FORBIDDEN_LEGACY_STRINGS = [
+    "0.9960",
+    "0.9037",
+    "0.562",
+    "44.85",
+    "0.9288",
+    "CHY046",
+    "8.81",
+    "46.84",
+    "體素",
+]
 
 
 def test_egdt_site_truth_provenance():
-    """Verify that all 32 EGDT strong-motion stations have verified provenance and no bogus earthquake_event column."""
-    for path in (EGDT_CSV_PATH, SITE_TRUTH_CSV_PATH):
+    """Verify all 32 EGDT strong-motion stations have verified provenance and clean schema."""
+    for path in (EGDT_CSV_PATH, SITE_TRUTH_CSV_PATH, CLEAN_DATA_DIR / "tsmip_egdt_site_truth.csv"):
         assert path.exists(), f"Missing {path}"
         df = pd.read_csv(path)
         assert len(df) == 32, f"Expected 32 stations in {path.name}, got {len(df)}"
-        assert "earthquake_event" not in df.columns, f"Bogus earthquake_event column still in {path.name}"
-        assert "source_verified" in df.columns, f"Missing source_verified in {path.name}"
-        assert "source_ref" in df.columns, f"Missing source_ref in {path.name}"
-        assert (df["source_verified"] == "yes").all(), f"All rows must have source_verified == 'yes' in {path.name}"
+        assert "earthquake_event" not in df.columns
+        assert "source_verified" in df.columns
+        assert "source_ref" in df.columns
+        assert (df["source_verified"] == "yes").all()
         assert df["source_ref"].notna().all() and (df["source_ref"].str.len() > 10).all()
+        assert "CHY046" not in df["station_code"].values
 
 
-def test_manuscript_no_stale_or_corrupted_strings():
-    """Ensure no stale metrics, unverified station mis-mappings, or corrupted LaTeX strings remain in the manuscript."""
-    text = DOC_PATH.read_text(encoding="utf-8")
+def test_clean_poster_bundle_no_hallucinations_or_old_terms():
+    """Ensure zero legacy hallucinated numbers or deprecated terms appear in POSTER_DATA_SHEET.md or CSVs."""
+    poster_text = POSTER_MD_PATH.read_text(encoding="utf-8")
+    for bad in FORBIDDEN_LEGACY_STRINGS:
+        assert bad not in poster_text, f"Forbidden string {bad!r} found in POSTER_DATA_SHEET.md"
 
-    forbidden_substrings = [
-        "0.8285",
-        "0.6570",
-        "0.350\\text{ Hz}",
-        "0.350 Hz",
-        "0.7981",
-        "0.5557",
-        "0.286\\text{ Hz}",
-        "109.7\\text{ m}",
-        "0.9082",
-        "\text{RMSE}",  # literal tab + ext{RMSE}
-        "12 TSMIP stations",
-        "國震中心公開工程鑽探報告",
-        "100% 盲測，不使用測站實測",
-        "Lee, S.-J., Liang, W.-T.",
-        "布袋 (Budai)",  # old mis-mapped CHY010 name
-        "34,853",  # old school boreholes count
-        "198,725",  # old school strata count
-        "1,056,137",  # old school depth points count
+    csv_files = sorted(TABLES_DIR.glob("*.csv"))
+    assert len(csv_files) == 6, f"Expected 6 clean CSV tables, found {len(csv_files)}"
+    for csv_path in csv_files:
+        text = csv_path.read_text(encoding="utf-8-sig")
+        for bad in FORBIDDEN_LEGACY_STRINGS:
+            assert bad not in text, f"Forbidden string {bad!r} found in {csv_path.name}"
+
+
+def test_clean_poster_bundle_exact_metrics():
+    """Strictly verify POSTER_DATA_SHEET.md and CSV tables match 01_clean_data/ JSONs with zero fallback `or` logic."""
+    poster_text = POSTER_MD_PATH.read_text(encoding="utf-8")
+
+    school = json.loads((CLEAN_DATA_DIR / "school_borehole_integration_metrics.json").read_text(encoding="utf-8"))
+    dist = json.loads((CLEAN_DATA_DIR / "distillation_benchmark_metrics.json").read_text(encoding="utf-8"))
+    tsmip = json.loads((CLEAN_DATA_DIR / "tsmip_closed_loop_metrics.json").read_text(encoding="utf-8"))
+    sens = json.loads((CLEAN_DATA_DIR / "margin_stiffness_sensitivity.json").read_text(encoding="utf-8"))
+    deep = json.loads((CLEAN_DATA_DIR / "seismic_site_effects_deep_metrics.json").read_text(encoding="utf-8"))
+    mb = json.loads((CLEAN_DATA_DIR / "taiwan_all_basins_microzonation_metrics.json").read_text(encoding="utf-8"))
+
+    # Exact metrics in POSTER_DATA_SHEET.md
+    comb = school["5fold_groupkfold_combined"]
+    sp = school["spatial_block_cv"]
+    assert f"{comb['rf_raw']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{comb['rf_phys']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{comb['seqnet']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{comb['seqnet']['macro_f1_mean'] * 100:.2f}%" in poster_text
+    assert f"{sp['baseline_rf']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{sp['combined_rf']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{sp['baseline_seqnet']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{sp['combined_seqnet']['acc_l2_mean']:.2f}%" in poster_text
+
+    assert dist["leakage_free_verified"] is True
+    assert dist["n_folds"] == 5
+    p_sum = dist["5fold_petro_wells_summary"]
+    f_sum = dist["5fold_full_island_summary"]
+    assert f"{p_sum['baseline_student']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{p_sum['teacher_17d']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{p_sum['distilled_student']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{f_sum['baseline_student']['acc_l2_mean']:.2f}%" in poster_text
+    assert f"{f_sum['distilled_student']['acc_l2_mean']:.2f}%" in poster_text
+
+    assert f"{tsmip['f0_voxel_vs_obs']['pearson_r']:.4f}" in poster_text
+    assert f"{tsmip['f0_voxel_vs_obs']['r2']:.4f}" in poster_text
+    assert f"{tsmip['f0_voxel_vs_obs']['rmse_hz']:.3f} Hz" in poster_text
+    assert f"{tsmip['quarter_wavelength_vs_obs']['rmse_hz']:.3f} Hz" in poster_text
+    assert f"{sens['rmse_hz']:.3f} Hz" in poster_text
+    assert f"{sens['r2']:.4f}" in poster_text
+
+    edge = deep["basin_edge_effect"]
+    assert f"{edge['linear_regression']['r']:.4f}" in poster_text
+    assert f"{edge['linear_regression']['r2']:.4f}" in poster_text
+    assert f"{edge['linear_regression']['p_value']:.4f}" in poster_text
+    assert f"{edge['near_edge_stations_d_lt_6km']['mean_bias_hz']:+.3f} Hz" in poster_text
+    assert f"{edge['basin_center_stations_d_ge_6km']['mean_bias_hz']:+.3f} Hz" in poster_text
+
+    assert f"{mb['chianan']['peak_amplification']['max']:.3f}" in poster_text
+    assert f"{mb['taichung']['peak_amplification']['max']:.3f}" in poster_text
+
+    # Cross-check Table 06 and Table 07 CSVs directly
+    df_t6 = pd.read_csv(TABLES_DIR / "table06_egdt_32_stations_verified.csv")
+    assert len(df_t6) == 32
+    assert "CHY046" not in df_t6["測站代碼"].values
+    assert df_t6.loc[df_t6["測站代碼"] == "CHY024", "所屬盆地"].iloc[0] == "Zhuoshui"
+    assert df_t6["修正後放大倍率_A_max"].max() < 10.0
+
+    df_t7 = pd.read_csv(TABLES_DIR / "table07_six_basins_5580_columns_fixed.csv")
+    assert len(df_t7) == 6
+    assert int(df_t7["有效3D像素柱數"].sum()) == 5580
+    assert df_t7["最大放大倍率_A_max"].max() < 6.0
+
+    df_t8 = pd.read_csv(TABLES_DIR / "table08_three_facies_transfer_functions.csv")
+    assert len(df_t8) == 3
+    assert df_t8["理論放大倍率_H_f0"].max() < 10.0
+
+
+def test_clean_excel_has_real_formulas():
+    """Verify TISF_Clean_Data_and_Tables.xlsx uses real dynamic Excel formulas and contains zero legacy strings."""
+    assert EXCEL_PATH.exists(), f"Missing {EXCEL_PATH}"
+    ns_main = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    expected_sheets = {
+        "Overview",
+        "Table03_Classification_CV",
+        "Table05_Distillation_5Fold",
+        "Table06_EGDT_32Stations",
+        "Table07_SixBasins_5580",
+        "Table08_ThreeFacies_TF",
+        "Table09_T0_Correlations",
+    }
+
+    formulas = []
+    with zipfile.ZipFile(EXCEL_PATH) as z:
+        wb_xml = ET.fromstring(z.read("xl/workbook.xml"))
+        sheet_names = {s.attrib["name"] for s in wb_xml.findall(".//m:sheet", ns_main)}
+        assert expected_sheets.issubset(sheet_names), f"Missing sheets: {expected_sheets - sheet_names}"
+
+        # Shared strings (if any)
+        if "xl/sharedStrings.xml" in z.namelist():
+            sst = z.read("xl/sharedStrings.xml").decode("utf-8", errors="ignore")
+            for bad in FORBIDDEN_LEGACY_STRINGS:
+                assert bad not in sst, f"Forbidden string {bad!r} found in Excel sharedStrings"
+
+        for name in sorted(z.namelist()):
+            if name.startswith("xl/worksheets/sheet") and name.endswith(".xml"):
+                xml_text = z.read(name).decode("utf-8", errors="ignore")
+                root = ET.fromstring(xml_text)
+                for f_el in root.findall(".//m:f", ns_main):
+                    if f_el.text:
+                        formulas.append(f_el.text)
+                for t_el in root.findall(".//m:t", ns_main):
+                    if t_el.text:
+                        for bad in FORBIDDEN_LEGACY_STRINGS:
+                            assert bad not in t_el.text, f"Forbidden string {bad!r} found in {name}: {t_el.text!r}"
+                for v_el in root.findall(".//m:v", ns_main):
+                    if v_el.text:
+                        raw_v = v_el.text.strip()
+                        for bad in FORBIDDEN_LEGACY_STRINGS:
+                            # Compare numeric strings by IEEE-754 value so 0.563 (0.5629999999999999) isn't a false positive
+                            if re.fullmatch(r"-?\d+\.\d+", bad) and re.fullmatch(r"-?\d+(\.\d+)?", raw_v):
+                                assert abs(float(raw_v) - float(bad)) > 1e-6, (
+                                    f"Forbidden numeric {bad!r} found in {name}: {raw_v!r}"
+                                )
+                            else:
+                                assert bad not in raw_v, f"Forbidden string {bad!r} found in {name}: {raw_v!r}"
+
+    assert any(f.startswith("AVERAGE(") for f in formulas), "Excel missing AVERAGE() formulas"
+    assert any(f.startswith("SUM(") for f in formulas), "Excel missing SUM() formulas"
+    assert any("SQRT(SUMSQ(" in f for f in formulas), "Excel missing dynamic RMSE SQRT(SUMSQ(...)) formula"
+
+
+def test_clean_bundle_manifest_and_charts():
+    """Verify all expected 300 DPI charts/maps exist and every MANIFEST.json SHA-256 hash matches disk."""
+    expected_charts = [
+        "fig04_ablation_and_15km_spatial_cv.png",
+        "fig06_zero_leakage_distillation_5fold.png",
+        "fig07_zhuoshui_grain_decay.png",
+        "fig09_station_transfer_spectra_fixed.png",
+        "fig10_tsmip_32stations_regression.png",
+        "fig11_six_basins_summary_fixed.png",
+        "fig18_basin_edge_error_analysis.png",
+        "fig19_three_facies_transfer_functions.png",
+        "fig20_z10_and_vs30_vs_t0.png",
     ]
-    for bad in forbidden_substrings:
-        assert bad not in text, f"Found forbidden/stale string in manuscript: {bad!r}"
+    for fn in expected_charts:
+        p = CHARTS_DIR / fn
+        assert p.exists() and p.stat().st_size > 10_000, f"Missing or empty chart: {p}"
 
+    expected_maps = [
+        "fig08_chianan_3d_profile.png",
+        "fig12_basin_map_chianan.png",
+        "fig13_basin_map_zhuoshui.png",
+        "fig14_basin_map_taipei.png",
+        "fig15_basin_map_taichung.png",
+        "fig16_basin_map_pingtung.png",
+        "fig17_basin_map_yilan.png",
+    ]
+    for fn in expected_maps:
+        p = MAPS_DIR / fn
+        assert p.exists() and p.stat().st_size > 10_000, f"Missing or empty map: {p}"
 
-def test_manuscript_matches_verified_json_metrics():
-    """Verify key numbers in the manuscript match the exact JSON/CSV outputs from scripts."""
-    text = DOC_PATH.read_text(encoding="utf-8")
-    tsmip_metrics = json.loads(TSMIP_METRICS_PATH.read_text(encoding="utf-8"))
-    sr_metrics = json.loads(SR_METRICS_PATH.read_text(encoding="utf-8"))
-    phys_audit = json.loads(PHYS_AUDIT_PATH.read_text(encoding="utf-8"))
-
-    # Check TSMIP closed-loop metrics
-    assert f"{tsmip_metrics['f0_voxel_vs_obs']['pearson_r']:.4f}" in text
-    assert f"{tsmip_metrics['f0_voxel_vs_obs']['spearman_rho']:.4f}" in text
-    assert f"{tsmip_metrics['f0_voxel_vs_obs']['r2']:.4f}" in text
-    assert f"{tsmip_metrics['f0_voxel_vs_obs']['rmse_hz']:.3f}" in text
-    assert f"{tsmip_metrics['quarter_wavelength_vs_obs']['rmse_hz']:.3f}" in text
-    assert f"{tsmip_metrics['acoustic_bedrock_vs_lit_depth']['pearson_r']:.4f}" in text
-    assert f"{tsmip_metrics['acoustic_bedrock_vs_lit_depth']['rmse_m']:.1f}" in text
-
-    # Check Site Response metrics
-    clay = sr_metrics["facies_theoretical_models"]["clay_soft"]
-    sand = sr_metrics["facies_theoretical_models"]["sand_medium"]
-    gravel = sr_metrics["facies_theoretical_models"]["gravel_stiff"]
-    assert f"{clay['impedance_ratio_alpha']:.3f}" in text
-    assert f"{sand['impedance_ratio_alpha']:.3f}" in text
-    assert f"{gravel['impedance_ratio_alpha']:.3f}" in text
-    assert f"{clay['rs_peak_sa_pga']:.2f}" in text
-    assert f"{sand['rs_peak_sa_pga']:.2f}" in text
-    assert f"{gravel['rs_peak_sa_pga']:.2f}" in text
-
-    # Check Physics Loss activation audit metrics
-    assert f"{phys_audit['vs_ms_describe']['min']:.1f}" in text
-    assert f"{phys_audit['vs_ms_describe']['max']:.1f}" in text
-    assert f"{phys_audit['gate_activation_fraction']['c_vs_above_clay_max(2500)'] * 100:.2f}%" in text
-
-
-def test_english_abstract_word_count():
-    """Verify the English abstract strictly complies with the TISF/ISEF <= 250 words limit."""
-    text = DOC_PATH.read_text(encoding="utf-8")
-    start = text.index("### 英文摘要（Abstract in English, ≤250 words）")
-    end = text.index("**Keywords**:", start)
-    eng_block = text[start:end].splitlines()[1:]  # skip heading line
-    eng_text = " ".join(line.strip() for line in eng_block if line.strip())
-    words = re.findall(r"\b\w+(?:[-']\w+)*\b", eng_text)
-    assert len(words) <= 250, f"English abstract word count {len(words)} exceeds 250 words limit"
-
-
-def test_manuscript_seismic_site_effects_deep_metrics():
-    """Verify deepened strong-motion site effects, basin-edge regression, and Meinong observations."""
-    text = DOC_PATH.read_text(encoding="utf-8")
-    assert DEEP_METRICS_PATH.exists(), f"Missing {DEEP_METRICS_PATH}"
-    deep_metrics = json.loads(DEEP_METRICS_PATH.read_text(encoding="utf-8"))
-
-    edge_reg = deep_metrics["basin_edge_effect"]["linear_regression"]
-    near_edge = deep_metrics["basin_edge_effect"]["near_edge_stations_d_lt_6km"]
-    basin_center = deep_metrics["basin_edge_effect"]["basin_center_stations_d_ge_6km"]
-
-    # Regression metrics
-    assert f"{edge_reg['slope']:.5f}" in text
-    assert f"{near_edge['mean_bias_hz']:.3f}" in text
-    assert f"{basin_center['mean_bias_hz']:.3f}" in text
-
-    # Figure 3-13 reference
-    assert "reports/seismic_site_effects_deep_analysis.png" in text
-    assert "圖 3-13" in text
-
-    # 2016 Meinong earthquake real stations and observations
-    assert "ALS" in text
-    assert "CHY015" in text
-    assert "CHY054" in text
-    assert "81.3" in text or "81.34" in text
-    assert "262.4" in text or "262.36" in text
-    assert "152.4" in text
-
-    # Objective Weiguan collapse factors
-    assert "軟弱底層" in text
-    assert "135" in text
-    assert "90" in text
-
-    # Building code and NCREE-17-004 discussion
-    assert "NCREE-17-004" in text
-    assert "微區一" in text
-
-    # Deep bedrock Z1.0 physical control metrics
-    z10_m = deep_metrics["z1_0_bedrock_physics_control"]
-    assert f"{z10_m['pearson_r_z1_0_vs_t0']:.4f}" in text  # 0.7478
-    assert f"{z10_m['spearman_rho_z1_0_vs_t0']:.4f}" in text  # 0.7868
-    assert f"{z10_m['pearson_r_hsed_vs_t0']:.4f}" in text  # 0.7090
-
-    # 2011 Seismic Code Underestimation rate metrics
-    code_west = deep_metrics["seismic_code_2011_underestimation"]["western_plain_basins"]
-    code_basin = deep_metrics["seismic_code_2011_underestimation"]["basin_summary"]
-    code_all = deep_metrics["seismic_code_2011_underestimation"]["all_stations_summary"]
-    assert f"{code_west['mean_underestimation_t1_5s_pct']:.1f}%" in text  # 45.2%
-    assert f"{code_basin['Pingtung']['mean_underest_1_5s_pct']:.1f}%" in text  # 53.8%
-    assert f"{code_basin['Zhuoshui']['mean_underest_1_5s_pct']:.1f}%" in text  # 43.4%
-    assert f"{code_basin['Chianan']['mean_underest_1_5s_pct']:.1f}%" in text  # 42.3%
-    assert f"{code_all['max_underestimation_pct']:.1f}%" in text  # 69.5%
-
-    # 3D portal real-time solver
-    assert "全域任意座標點即時強震場址" in text or "即時強震場址效應解算器" in text
-
-
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    assert manifest["git_branch"] == "fix/audit-clean-rerun"
+    assert len(manifest["files"]) == manifest["file_count"]
+    for entry in manifest["files"]:
+        fp = BUNDLE_ROOT / entry["relative_path"]
+        assert fp.exists(), f"Manifest file missing on disk: {fp}"
+        assert fp.stat().st_size == entry["size_bytes"], f"Size mismatch for {entry['relative_path']}"
+        actual_sha = hashlib.sha256(fp.read_bytes()).hexdigest()
+        assert actual_sha == entry["sha256"], f"SHA-256 mismatch for {entry['relative_path']}"

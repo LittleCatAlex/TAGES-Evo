@@ -6,11 +6,11 @@
       "rho_gcc": 1.85,
       "qs": 18.0,
       "impedance_ratio_alpha": 0.166,
-      "f0_hz": 0.73,
-      "t0_s": 1.36,
-      "peak_amp_h": 8.18,
-      "rs_peak_period_s": 1.36,
-      "rs_peak_sa_pga": 5.45
+      "f0_hz": 0.71,
+      "t0_s": 1.4,
+      "peak_amp_h": 4.75,
+      "rs_peak_period_s": 1.39,
+      "rs_peak_sa_pga": 3.33
     },
     "sand_medium": {
       "h_m": 45.0,
@@ -18,11 +18,11 @@
       "rho_gcc": 1.9,
       "qs": 24.0,
       "impedance_ratio_alpha": 0.234,
-      "f0_hz": 1.23,
-      "t0_s": 0.81,
-      "peak_amp_h": 4.97,
+      "f0_hz": 1.21,
+      "t0_s": 0.83,
+      "peak_amp_h": 3.75,
       "rs_peak_period_s": 0.82,
-      "rs_peak_sa_pga": 3.45
+      "rs_peak_sa_pga": 2.7
     },
     "gravel_stiff": {
       "h_m": 35.0,
@@ -30,11 +30,11 @@
       "rho_gcc": 2.1,
       "qs": 32.0,
       "impedance_ratio_alpha": 0.423,
-      "f0_hz": 2.59,
+      "f0_hz": 2.56,
       "t0_s": 0.39,
-      "peak_amp_h": 2.51,
-      "rs_peak_period_s": 0.38,
-      "rs_peak_sa_pga": 1.93
+      "peak_amp_h": 2.23,
+      "rs_peak_period_s": 0.39,
+      "rs_peak_sa_pga": 1.76
     }
   },
   "station_impedance_stats": {
@@ -42,8 +42,8 @@
     "alpha_voxel_max": 0.352,
     "alpha_obs_min": 0.129,
     "alpha_obs_max": 0.627,
-    "amp_voxel_min": 2.67,
-    "amp_voxel_max": 8.15,
+    "amp_voxel_min": 2.45,
+    "amp_voxel_max": 4.74,
     "amp_obs_min": 1.9,
     "amp_obs_max": 5.4
   },
@@ -53,11 +53,11 @@
       "station_name": "興昌國小 (古坑)",
       "vs30_obs_ms": 541.7,
       "z_bedrock_ac_m": 120.0,
-      "f0_voxel_hz": 2.76,
+      "f0_voxel_hz": 2.75,
       "t0_voxel_s": 0.36,
       "f0_obs_hz": 2.65,
       "t0_obs_s": 0.38,
-      "peak_amp_model": 2.67,
+      "peak_amp_model": 2.45,
       "peak_amp_obs": 2.0
     },
     {
@@ -65,11 +65,11 @@
       "station_name": "梅山國小 (梅山)",
       "vs30_obs_ms": 422.7,
       "z_bedrock_ac_m": 120.0,
-      "f0_voxel_hz": 2.42,
-      "t0_voxel_s": 0.41,
+      "f0_voxel_hz": 2.4,
+      "t0_voxel_s": 0.42,
       "f0_obs_hz": 2.25,
       "t0_obs_s": 0.44,
-      "peak_amp_model": 3.33,
+      "peak_amp_model": 2.93,
       "peak_amp_obs": 2.3
     },
     {
@@ -77,11 +77,11 @@
       "station_name": "白河國小 (白河)",
       "vs30_obs_ms": 224.7,
       "z_bedrock_ac_m": 758.8,
-      "f0_voxel_hz": 0.62,
-      "t0_voxel_s": 1.61,
+      "f0_voxel_hz": 0.61,
+      "t0_voxel_s": 1.64,
       "f0_obs_hz": 1.15,
       "t0_obs_s": 0.87,
-      "peak_amp_model": 8.15,
+      "peak_amp_model": 4.74,
       "peak_amp_obs": 4.1
     },
     {
@@ -89,11 +89,11 @@
       "station_name": "月眉國小 (新港)",
       "vs30_obs_ms": 195.2,
       "z_bedrock_ac_m": 420.9,
-      "f0_voxel_hz": 0.93,
-      "t0_voxel_s": 1.08,
+      "f0_voxel_hz": 0.92,
+      "t0_voxel_s": 1.09,
       "f0_obs_hz": 0.96,
       "t0_obs_s": 1.04,
-      "peak_amp_model": 5.39,
+      "peak_amp_model": 4.03,
       "peak_amp_obs": 4.3
     },
     {
@@ -105,7 +105,7 @@
       "t0_voxel_s": 1.49,
       "f0_obs_hz": 0.72,
       "t0_obs_s": 1.39,
-      "peak_amp_model": 6.7,
+      "peak_amp_model": 4.5,
       "peak_amp_obs": 4.9
     },
     {
@@ -117,7 +117,7 @@
       "t0_voxel_s": 1.49,
       "f0_obs_hz": 0.78,
       "t0_obs_s": 1.28,
-      "peak_amp_model": 6.7,
+      "peak_amp_model": 4.51,
       "peak_amp_obs": 4.5
     }
   ]

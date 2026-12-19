@@ -46,10 +46,10 @@
       "isolated_noise_total": 4346
     },
     "seqnet": {
-      "acc_l2_mean": 56.283314286294456,
-      "macro_f1_mean": 0.4684512791019538,
-      "acc_l1_mean": 63.216857175813196,
-      "trans_per_100m_mean": 3.976535171273558,
+      "acc_l2_mean": 56.143658476825884,
+      "macro_f1_mean": 0.46801533150753344,
+      "acc_l1_mean": 63.23930635089177,
+      "trans_per_100m_mean": 4.000985063656686,
       "isolated_noise_total": 0
     }
   },
@@ -58,13 +58,44 @@
     "combined_oof_rf_acc": 60.03588257821736,
     "local_accuracy_gain": 31.959915857712954,
     "zeroshot_seqnet_acc": 28.025228586198125,
-    "combined_oof_seqnet_acc": 60.4917167418364,
-    "combined_oof_seqnet_f1": 0.5079568179323046,
-    "seqnet_accuracy_gain": 32.466488155638274
+    "combined_oof_seqnet_acc": 60.44029681333198,
+    "combined_oof_seqnet_f1": 0.5073417912610113,
+    "seqnet_accuracy_gain": 32.41506822713386
   },
   "spatial_block_cv": {
-    "baseline_15km_acc": 36.60954419023803,
-    "combined_15km_acc": 43.21958563803255,
-    "spatial_gain": 6.610041447794515
-  }
+    "n_folds": 5,
+    "baseline_15km_acc": 35.745067013146944,
+    "combined_15km_acc": 42.165221288108235,
+    "spatial_gain": 6.420154274961291,
+    "baseline_rf": {
+      "acc_l2_mean": 35.745067013146944,
+      "macro_f1_mean": 0.27120603024420514,
+      "acc_l1_mean": 41.2746215588268,
+      "trans_per_100m_mean": 10.427138806998531,
+      "isolated_noise_total": 2081
+    },
+    "baseline_seqnet": {
+      "acc_l2_mean": 30.528272367656125,
+      "macro_f1_mean": 0.20069618998902658,
+      "acc_l1_mean": 36.47932597721173,
+      "trans_per_100m_mean": 0.9133085195036557,
+      "isolated_noise_total": 0
+    },
+    "combined_rf": {
+      "acc_l2_mean": 42.165221288108235,
+      "macro_f1_mean": 0.2867960622043223,
+      "acc_l1_mean": 51.88921083694852,
+      "trans_per_100m_mean": 4.5566258105257855,
+      "isolated_noise_total": 7362
+    },
+    "combined_seqnet": {
+      "acc_l2_mean": 36.386684976276044,
+      "macro_f1_mean": 0.26731468441826,
+      "acc_l1_mean": 41.33301495515216,
+      "trans_per_100m_mean": 1.9833218897351277,
+      "isolated_noise_total": 0
+    }
+  },
+  "leakage_free_priors": true,
+  "elapsed_seconds": 650.9
 }

@@ -1,12 +1,12 @@
 {
   "n_stations": 32,
   "f0_voxel_vs_obs": {
-    "pearson_r": 0.8224,
-    "spearman_rho": 0.5982,
-    "r2": 0.5831,
-    "rmse_hz": 0.316,
-    "mae_hz": 0.23,
-    "mean_rel_error_pct": 22.68
+    "pearson_r": 0.8216,
+    "spearman_rho": 0.6013,
+    "r2": 0.5903,
+    "rmse_hz": 0.313,
+    "mae_hz": 0.231,
+    "mean_rel_error_pct": 22.72
   },
   "quarter_wavelength_vs_obs": {
     "pearson_r": 0.9626,
@@ -23,33 +23,33 @@
   "basin_residual_summary": {
     "Chianan": {
       "n_stations": 9,
-      "mean_bias_hz": -0.049,
-      "rmse_hz": 0.198
+      "mean_bias_hz": -0.054,
+      "rmse_hz": 0.199
     },
     "Pingtung": {
       "n_stations": 4,
-      "mean_bias_hz": -0.115,
-      "rmse_hz": 0.18
+      "mean_bias_hz": -0.125,
+      "rmse_hz": 0.187
     },
     "Taichung": {
       "n_stations": 4,
-      "mean_bias_hz": -0.097,
-      "rmse_hz": 0.179
+      "mean_bias_hz": -0.107,
+      "rmse_hz": 0.187
     },
     "Taipei": {
       "n_stations": 8,
-      "mean_bias_hz": 0.451,
-      "rmse_hz": 0.545
+      "mean_bias_hz": 0.438,
+      "rmse_hz": 0.533
     },
     "Yilan": {
       "n_stations": 2,
-      "mean_bias_hz": 0.18,
-      "rmse_hz": 0.216
+      "mean_bias_hz": 0.17,
+      "rmse_hz": 0.214
     },
     "Zhuoshui": {
       "n_stations": 5,
-      "mean_bias_hz": -0.046,
-      "rmse_hz": 0.148
+      "mean_bias_hz": -0.062,
+      "rmse_hz": 0.161
     }
   }
 }
